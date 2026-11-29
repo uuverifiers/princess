@@ -54,6 +54,8 @@ import ap.theories._
 import ap.types._
 import ap.util.{Debug, Seqs, Timeout}
 
+import scala.annotation.tailrec
+
 import java.io.File
 import java.util.concurrent.{LinkedBlockingQueue, TimeUnit}
 import scala.collection.mutable.{ArrayBuffer, LinkedHashMap,
@@ -474,7 +476,20 @@ class SimpleAPI private (enableAssert        : Boolean,
     apiStack.resetAPIOptions
   }
 
-  private var currentDeadline : Option[Long] = None
+  private val noTimeoutChecker : () => Boolean = () => false
+
+  private var timeoutChecker : () => Boolean = noTimeoutChecker
+
+  def setTimeout(millis : Long) : Unit = {
+    val startTime = System.currentTimeMillis
+    timeoutChecker = () => System.currentTimeMillis - startTime > millis
+  }
+
+  def setTimeoutChecker(checker : () => Boolean) = timeoutChecker = checker
+
+  def resetTimeout() : Unit = timeoutChecker = noTimeoutChecker
+
+//  private var currentDeadline : Option[Long] = None
 
   /**
    * Run a block of commands for at most <code>millis</code> milli-seconds.
@@ -484,22 +499,27 @@ class SimpleAPI private (enableAssert        : Boolean,
    * will throw a <code>TimeoutException</code>.
    */
   def withTimeout[A](millis : Long)(comp : => A) = {
-    val oldDeadline = currentDeadline
-    currentDeadline = Some(System.currentTimeMillis + millis)
+    val oldTimeoutChecker = timeoutChecker
+    setTimeout(millis)
     try {
       comp
     } finally {
-      currentDeadline = oldDeadline
+      timeoutChecker = oldTimeoutChecker
     }
   }
 
-  private def checkTimeout = currentDeadline match {
-    case Some(deadline) =>
-      if (System.currentTimeMillis > deadline)
-        throw TimeoutException
-    case None =>
-      // nothing
-  }
+  private def checkTimeout =
+    if (timeoutChecker()) throw TimeoutException
+
+  private val checkTimeout2 : () => Unit =
+    () => if (timeoutChecker()) Timeout.raise
+
+  private def runWithTimeoutChecker[A](comp : => A) : A =
+    Timeout.catchTimeout {
+      Timeout.withChecker(checkTimeout2) { comp }
+    } {
+      x => throw TimeoutException
+    }
 
   //////////////////////////////////////////////////////////////////////////////
   //
@@ -2161,18 +2181,19 @@ class SimpleAPI private (enableAssert        : Boolean,
     getStatusWithDeadline(block)
   }
 
+  @tailrec
   private def getStatusWithDeadline(block : Boolean) : ProverStatus.Value =
-    currentDeadline match {
-      case Some(deadline) if (block) =>
-        getStatusHelp(deadline - System.currentTimeMillis) match {
-          case ProverStatus.Running => {
-            stop
-            throw TimeoutException
-          }
-          case s => s
-        }
-      case _ =>
-        getStatusHelp(block)
+    if (block) {
+      if (timeoutChecker()) {
+        stop
+        throw TimeoutException
+      }
+      getStatusHelp(100) match {
+        case ProverStatus.Running => getStatusWithDeadline(true)
+        case s                    => s
+      }
+    } else {
+      getStatusHelp(block)
     }
 
   /**
@@ -4111,26 +4132,29 @@ class SimpleAPI private (enableAssert        : Boolean,
         (Conjunction.FALSE, Conjunction.FALSE)
       case _ => toInternal(formulaeTodo)
     }
-    formulaeTodo = false
 
     checkQuantifierOccurrences(transTodo, false)
 
+    implicit val o = currentOrder
+    rawFormulaeTodo = rawFormulaeTodo | LazyConjunction(transTodo)
+    formulaeTodo = false
+
     if (!transTodo.isFalse || !rawFormulaeTodo.isFalse) {
-      implicit val o = currentOrder
-      val completeFor =
-        (rawFormulaeTodo | LazyConjunction(transTodo)).toConjunction
+      val completeFor = rawFormulaeTodo.toConjunction
+      addToProver(completeFor, FormulaKind.Input) // maybe TimeoutException
       rawFormulaeTodo = LazyConjunction.FALSE
-      addToProver(completeFor, FormulaKind.Input)
     }
 
     if (!rawPreprocFormulaeTodo.isFalse) {
       val completeFor = rawPreprocFormulaeTodo.toConjunction
+      addToProver(completeFor, FormulaKind.InputPreproc) // maybe TimeoutException
       rawPreprocFormulaeTodo = LazyConjunction.FALSE
-      addToProver(completeFor, FormulaKind.InputPreproc)
     }
 
-    if (!axioms.isFalse)
-      addToProver(axioms, FormulaKind.FunctionAxiom)
+    if (!axioms.isFalse) {
+      addToProver(axioms, FormulaKind.FunctionAxiom) // maybe TimeoutException
+      functionEnc.clearAxioms
+    }
   }
 
   private def checkQuantifierOccurrences(c : Formula, negate : Boolean) : Unit =
@@ -4160,18 +4184,21 @@ class SimpleAPI private (enableAssert        : Boolean,
   private def addToProver(formula : Conjunction,
                           kind : FormulaKind.Value) : Unit = {
     val (formula2, incomp) = Incompleteness.track {
-      kind match {
-        case FormulaKind.Input =>
-          convertQuantifiers(stdReducer()(
-            Theory.preprocess(formula, theories, toSignature(currentOrder))))
-        case FormulaKind.InputPreproc =>
-          convertQuantifiers(stdReducer()(formula))
-        case FormulaKind.FunctionAxiom =>
-          // Function axioms should be preprocessed to ensure that type 
-          // information is added.
-          Theory.preprocess(formula, theories, toSignature(currentOrder))
-        case FormulaKind.TheoryAxiom =>
-          formula
+      runWithTimeoutChecker { // check for timeouts, since the stdReducer
+                              // might take a lot of time
+        kind match {
+          case FormulaKind.Input =>
+            convertQuantifiers(stdReducer()(
+              Theory.preprocess(formula, theories, toSignature(currentOrder))))
+          case FormulaKind.InputPreproc =>
+            convertQuantifiers(stdReducer()(formula))
+          case FormulaKind.FunctionAxiom =>
+            // Function axioms should be preprocessed to ensure that type 
+            // information is added.
+            Theory.preprocess(formula, theories, toSignature(currentOrder))
+          case FormulaKind.TheoryAxiom =>
+            formula
+        }
       }
     }
 
@@ -4354,7 +4381,6 @@ class SimpleAPI private (enableAssert        : Boolean,
     val (fors, _, newSig) =
       Preprocessing(INamedPart(FormulaPart, f), List(), sig,
                     preprocSettings, functionEnc)
-    functionEnc.clearAxioms
 
     //-BEGIN-ASSERTION-/////////////////////////////////////////////////////////
     Debug.assertInt(AC, currentOrder == newSig.order)
