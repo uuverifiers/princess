@@ -388,7 +388,7 @@ object ModPreprocessor {
      * representing the subterms <code>arg1, arg2</code> using bound
      * variables if they are complex terms.
      */
-    def bindITESubterms(arg1 : ITerm, arg2 : ITerm, sort : Sort)
+    def bindITESubterms(arg1 : ITerm, arg2 : ITerm)
                        (cond    : (ITerm, ITerm) => IFormula,
                         branch1 : (ITerm, ITerm) => ITerm,
                         branch2 : (ITerm, ITerm) => ITerm) : ITerm = {
@@ -398,11 +398,11 @@ object ModPreprocessor {
         case (arg1, arg2) => {
           val sarg1 = shiftVars(arg1, 3)
           val sarg2 = shiftVars(arg2, 3)
-          val res   = v(2, sort)
+          val res   = v(2)
           val a1    = v(0)
           val a2    = v(1)
           val c     = cond(a1, a2)
-          sort.eps(ex(ex(
+          eps(ex(ex(
             (sarg1 === a1) & (sarg2 === a2) &
               (( c & (res === branch1(a1, a2))) | 
                (~c & (res === branch2(a1, a2))))
@@ -906,9 +906,9 @@ object ModPreprocessor {
 
         // TODO: special treatment for constant denominators?
         case IFunApp(`bv_udiv`, Seq(IIntLit(IdealInt(bits)), _*)) => {
-          val sort@ModSort(lower, upper) = UnsignedBVSort(bits)
+          val ModSort(lower, upper) = UnsignedBVSort(bits)
           val res =
-            bindITESubterms(subres(1).resTerm, subres(2).resTerm, UnsignedBVSort(bits))(
+            bindITESubterms(subres(1).resTerm, subres(2).resTerm)(
               (num, denom) => denom === 0,
               (num, denom) => upper,
               (num, denom) => MultTheory.eDiv(num, denom)
@@ -918,7 +918,7 @@ object ModPreprocessor {
         // TODO: special treatment for constant denominators?
         case IFunApp(`bv_urem`, Seq(IIntLit(IdealInt(bits)), _*)) => {
           val res =
-            bindITESubterms(subres(1).resTerm, subres(2).resTerm, UnsignedBVSort(bits))(
+            bindITESubterms(subres(1).resTerm, subres(2).resTerm)(
               (num, denom) => denom === 0,
               (num, denom) => num,
               (num, denom) => MultTheory.eMod(num, denom)
@@ -1051,8 +1051,7 @@ object ModPreprocessor {
           } else {
             val res =
               bindITESubterms(subres(1).modCastSignedPow2(bits, noModCtxt).resTerm,
-                              subres(2).resTerm,
-                              UnsignedBVSort(bits))(
+                              subres(2).resTerm)(
                 (num, denom) => denom === 0,
                 (num, denom) => num,
                 (num, denom) =>
