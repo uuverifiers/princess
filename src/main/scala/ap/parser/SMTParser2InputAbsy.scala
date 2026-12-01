@@ -2376,7 +2376,7 @@ class SMTParser2InputAbsy (_env : Environment[SMTTypes.SMTType,
     case PlainSymbol("bvashr") =>
       translateBVBinOp("bvashr", ModuloArithmetic.bv_ashr, args)
     case PlainSymbol("bvxor") =>
-      translateBVBinOp("bvxor",  ModuloArithmetic.bv_xor, args)
+      translateBVNAryOp("bvxor",  ModuloArithmetic.bv_xor, args)
 
     case PlainSymbol("bvnand") => {
       val (t, tp) = translateBVBinOp("bvnand", ModuloArithmetic.bv_and, args)

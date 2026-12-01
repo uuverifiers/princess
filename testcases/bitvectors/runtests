@@ -97,7 +97,13 @@ TESTS="existential.pri \
        disjunction.smt2 \
        simplification-bug.smt2 \
        preprocessor-bug.smt2 \
-       preprocessor-bug2.smt2"
+       preprocessor-bug2.smt2 \
+       bvssubo.smt2 \
+       nary-bvxor.smt2 \
+       nested-bvand-1bit.smt2 \
+       nested-bvudiv.smt2 \
+       nested-bvsrem.smt2 \
+       nested-bvurem.smt2"
 
 $PRI "$@" $TESTS
 

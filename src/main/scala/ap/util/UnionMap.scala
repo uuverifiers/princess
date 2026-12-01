@@ -3,7 +3,7 @@
  * arithmetic with uninterpreted predicates.
  * <http://www.philipp.ruemmer.org/princess.shtml>
  *
- * Copyright (C) 2009-2020 Philipp Ruemmer <ph_r@gmx.net>
+ * Copyright (C) 2009-2026 Philipp Ruemmer <ph_r@gmx.net>
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are met:
@@ -57,17 +57,16 @@ class UnionMap[A, B] private (map1 : scala.collection.Map[A, B],
                               map2 : scala.collection.Map[A, B])
       extends scala.collection.immutable.Map[A, B] {
 
+  //-BEGIN-ASSERTION-///////////////////////////////////////////////////////////
+  Debug.assertCtor(UnionMap.AC, Seqs.disjoint(map1.keySet, map2.keySet))
+  //-END-ASSERTION-/////////////////////////////////////////////////////////////
+
   def get(t : A) : Option[B] = (map1 get t) match {
     case x@Some(_) => x
     case None => map2 get t
   }
   
-  override def size : Int = {
-    //-BEGIN-ASSERTION-/////////////////////////////////////////////////////////
-    Debug.assertInt(UnionMap.AC, Seqs.disjoint(map1.keySet, map2.keySet))
-    //-END-ASSERTION-///////////////////////////////////////////////////////////
-    map1.size + map2.size
-  }
+  override def size : Int = map1.size + map2.size
   
   def iterator : Iterator[(A, B)] = map1.iterator ++ map2.iterator
 
