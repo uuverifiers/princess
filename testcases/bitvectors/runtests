@@ -94,14 +94,27 @@ TESTS="existential.pri \
        overflow3.smt2 \
        rotate.smt2 \
        rotate2.smt2 \
-       disjunction.smt2"
+       disjunction.smt2 \
+       simplification-bug.smt2 \
+       preprocessor-bug.smt2 \
+       preprocessor-bug2.smt2 \
+       bvssubo.smt2 \
+       nary-bvxor.smt2 \
+       nested-bvand-1bit.smt2 \
+       nested-bvudiv.smt2 \
+       nested-bvsrem.smt2 \
+       nested-bvurem.smt2"
 
 $PRI "$@" $TESTS
 
 $PRI "$@" +printProof bv-ops3c.pri
 
 TESTS="bvsdiv6.smt2 \
-       bvsrem2.smt2"
+       bvsrem2.smt2 \
+       simplification-bug.smt2"
 
 $PRI "$@" -constructProofs=always $TESTS
 
+TESTS="simplification-bug.smt2"
+
+$PRI "$@" +incremental $TESTS

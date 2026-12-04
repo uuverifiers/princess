@@ -1,0 +1,8 @@
+(set-logic QF_BV)
+(set-info :status sat)
+(declare-fun x0 () (_ BitVec 8))
+(declare-fun x1 () (_ BitVec 8))
+(declare-fun x2 () (_ BitVec 8))
+(declare-fun x3 () (_ BitVec 8))
+(assert (= (bvsrem x0 (bvsrem x1 (bvsrem x2 x3))) #x01))
+(check-sat)
