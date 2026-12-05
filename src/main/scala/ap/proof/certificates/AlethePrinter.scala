@@ -375,9 +375,12 @@ class AlethePrinter(formulaPrinter : CertificatePrettyPrinter.FormulaPrinter) {
     }
 
     def continuePrinting(inferences  : List[BranchInference],
-                         childCert   : Certificate) : Unit = {
-      AlethePrinter.this.printInferences(inferences, childCert)
-    }
+                         childCert   : Certificate) : Unit =
+      if (inferences.isEmpty) {
+        AlethePrinter.this.printCertificate(childCert)
+      } else {
+        AlethePrinter.this.printInferences(inferences, childCert)
+      }
 
     def printSubproof(subCert     : Certificate,
                       assumptions : Seq[CertFormula]) : String =

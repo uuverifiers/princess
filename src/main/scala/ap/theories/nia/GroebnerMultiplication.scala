@@ -685,7 +685,7 @@ object GroebnerMultiplication extends MulTheory {
     val res = new ArrayBuffer[Plugin.Action]
 
     for (act <- actions) act match {
-      case Plugin.AddAxiom(_, c, _)
+      case Plugin.AddAxiom(_, c, _, _)
         if c.isArithLiteral && c.arithConj.inEqs.size == 1 &&
             c.constants.size > 1 => {
 
@@ -728,7 +728,7 @@ object GroebnerMultiplication extends MulTheory {
     implicit val _ = goal.order
 
     (goal reduceWithFacts conj(
-        for (Plugin.AddAxiom(_, f, _) <-
+        for (Plugin.AddAxiom(_, f, _, _) <-
               intervals2Actions(intervalSet, predicates,
                                 goal, l => List()).iterator)
         yield f)).negate

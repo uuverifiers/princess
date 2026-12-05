@@ -99,7 +99,9 @@ object Plugin {
    */
   case class AddAxiom    (assumptions : Seq[Formula],
                           axiom : Conjunction,
-                          theory : Theory)          extends Action
+                          theory : Theory,
+                          theoryRule : TheoryRule = GenericTheoryRule)
+                                                    extends Action
   
   /**
    * Split a proof goal into multiple sub-goals, and justify the split
@@ -142,7 +144,7 @@ object Plugin {
    */
   def isRelevantAxiomAction(action : Action,
                             order : TermOrder) : Boolean = action match {
-    case AddAxiom(assumptions, axiom, _) => {
+    case AddAxiom(assumptions, axiom, _, _) => {
       implicit val _ = order
       import TerForConvenience._
 
@@ -602,11 +604,12 @@ abstract class PluginTask(val plugin : TheoryProcedure) extends Task {
       case List() =>
         applyActions(contActions, goal, branchInferences, ptf)
 
-      case AddAxiom(assumptions, f, theory) :: rest =>
+      case AddAxiom(assumptions, f, theory, rule) :: rest =>
          handleActionsRec(
            List(AxiomSplit(assumptions,
                            if (f.isFalse) List() else List((f, rest)),
-                           theory)),
+                           theory,
+                           rule)),
            contActions, goal, branchInferences, ptf)
 
       case CloseByAxiom(assumptions, theory) :: rest =>
@@ -977,10 +980,10 @@ abstract class PluginTask(val plugin : TheoryProcedure) extends Task {
                   action.isInstanceOf[AddAxiom] ||
                   action.isInstanceOf[CloseByAxiom])
           yield action match {
-            case AddFormula(f) =>      f.negate
-            case AddAxiom(_, f, _) =>  f
-            case CloseByAxiom(_, _) => Conjunction.FALSE
-            case _ => throw new IllegalArgumentException
+            case AddFormula(f)        => f.negate
+            case AddAxiom(_, f, _, _) => f
+            case CloseByAxiom(_, _)   => Conjunction.FALSE
+            case _                    => throw new IllegalArgumentException
         }
 
         val newForConj =
@@ -992,7 +995,7 @@ abstract class PluginTask(val plugin : TheoryProcedure) extends Task {
              t <- a match {
                case AddFormula(f) =>
                  goal formulaTasks f
-               case AddAxiom(_, f, _) =>
+               case AddAxiom(_, f, _, _) =>
                  goal formulaTasks f.negate
                case CloseByAxiom(_, _) =>
                  goal formulaTasks Conjunction.TRUE
@@ -1022,7 +1025,7 @@ abstract class PluginTask(val plugin : TheoryProcedure) extends Task {
     val allFormulaTasks =
       if (formulaTasks.isEmpty &&
           (actions exists {
-             case AddFormula(_) | RemoveFacts(_) | AddAxiom(_, _, _) => true
+             case AddFormula(_) | RemoveFacts(_) | AddAxiom(_, _, _, _) => true
              case _ => false
            }) &&
           !newFacts.isTrue) {

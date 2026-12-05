@@ -439,7 +439,7 @@ object ModuloArithmetic extends Theory {
       BitwiseOpIntervalPropagator.propagate(facts, reducer, false, order) ++
       ExtractIntervalPropagator.propagate  (facts, reducer, false, order) ++
       ModCastIntervalPropagator.propagate  (facts, reducer, false, order)
-    for (Plugin.AddAxiom(_, f, _) <- actions) yield f
+    for (Plugin.AddAxiom(_, f, _, _) <- actions) yield f
   }
 
   /**

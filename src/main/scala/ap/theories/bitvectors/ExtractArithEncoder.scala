@@ -158,7 +158,7 @@ object ExtractArithEncoder extends TheoryProcedure {
       }
 
     val toRemove =
-      conj(for (Plugin.AddAxiom(atoms, _, _) <- axioms.iterator;
+      conj(for (Plugin.AddAxiom(atoms, _, _, _) <- axioms.iterator;
                 a <- atoms.iterator)
            yield a)
 
