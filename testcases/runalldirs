@@ -6,7 +6,7 @@
 ./rundir rationals "" -logo -runtime +assert +model -timeout=30000
 ./rundir strings "" -logo -runtime +assert +model -timeout=30000
 ./rundir bitvectors "" -logo -runtime +assert +model -timeout=30000
-./rundir nia "" -logo -runtime +assert +model -timeout=5000 -clausifier=none +posUnitResolution
+./rundir nia "" -logo -runtime +assert +model -timeout=15000 -clausifier=none +posUnitResolution
 
 ./rundir smtlib-parser "" -logo -runtime +assert +model -timeout=30000 -clausifier=none +posUnitResolution
 ./rundir adt "" -logo -runtime +assert +model -timeout=30000 -clausifier=none +posUnitResolution

@@ -404,15 +404,13 @@ object GroebnerMultiplication extends MulTheory {
                           alwaysCreateIntervalSet = true)
     val Some(intervalSet) = propagator.intervalSet
 
+    val intActions1 =
+      intervals2Actions(intervalSet, predicates, goal, label2Assumptions _)
+    val intActions2 =
+      filterSubsumedActions(crossMult2(predicates, goal), goal, intervalSet)
+
     val intActions =
-      filterActions(intervals2Actions(
-                              intervalSet, predicates,
-                              goal, label2Assumptions _) ++
-//                      crossMult(intervalSet, predicates,
-//                                goal, label2Assumptions _) ++
-                    filterSubsumedActions(crossMult2(predicates, goal),
-                                          goal, intervalSet),
-                    order)
+      filterActions(intActions1 ++ intActions2, order)
 
     if (!intActions.isEmpty) {
       //-BEGIN-ASSERTION-/////////////////////////////////////////////////////
@@ -705,11 +703,18 @@ object GroebnerMultiplication extends MulTheory {
           res += act
 
           // check possible backward subsumptions
+          // TODO: this version of backward subsumption is not sound, it
+          // can remove too many inequalities. (The problem is probably:
+          // we should not remove inequalities that imply the bounds on
+          // variables that we assume.)
+          /*
           val toElim =
             (ineqs.findInEqsWithLeadingTerm(ineq.leadingTerm) filter {
                 lc => ineqImplies(ineq, lc, intervalSet) }).toSeq >= 0
           if (!toElim.isTrue)
             res += Plugin.RemoveFacts(toElim)
+          println(s"to remove: $toElim")
+          */
         }
       }
       case _ =>
@@ -848,6 +853,20 @@ object GroebnerMultiplication extends MulTheory {
       }
     }
     println("+-------------------------------------------------------+")
+
+    {
+      implicit val order = goal.order
+      val Some(k) = order.orderedConstants.find(_.name == "k")
+      val Some(g) = order.orderedConstants.find(_.name == "g")
+      val Some(q2) = order.orderedConstants.find(_.name == "q2")
+      val Some(q1) = order.orderedConstants.find(_.name == "q1")
+      val Some(h) = order.orderedConstants.find(_.name == "h")
+      val Some(p) = order.orderedConstants.find(_.name == "p")
+      val Some(x) = order.orderedConstants.find(_.name == "x")
+
+      val m = (k === -10) & (g === 1) & (q2 === -18) & (q1 === 8) & (h === -10) & (p === -8) & (x === -1)
+      println(ReduceWithConjunction(m, order)(goal.facts))
+    }
   }
 
   protected[nia] def printActions(t : String, actions : Seq[Plugin.Action]) : Unit =
