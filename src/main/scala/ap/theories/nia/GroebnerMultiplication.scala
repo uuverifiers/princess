@@ -853,20 +853,6 @@ object GroebnerMultiplication extends MulTheory {
       }
     }
     println("+-------------------------------------------------------+")
-
-    {
-      implicit val order = goal.order
-      val Some(k) = order.orderedConstants.find(_.name == "k")
-      val Some(g) = order.orderedConstants.find(_.name == "g")
-      val Some(q2) = order.orderedConstants.find(_.name == "q2")
-      val Some(q1) = order.orderedConstants.find(_.name == "q1")
-      val Some(h) = order.orderedConstants.find(_.name == "h")
-      val Some(p) = order.orderedConstants.find(_.name == "p")
-      val Some(x) = order.orderedConstants.find(_.name == "x")
-
-      val m = (k === -10) & (g === 1) & (q2 === -18) & (q1 === 8) & (h === -10) & (p === -8) & (x === -1)
-      println(ReduceWithConjunction(m, order)(goal.facts))
-    }
   }
 
   protected[nia] def printActions(t : String, actions : Seq[Plugin.Action]) : Unit =
