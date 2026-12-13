@@ -3,7 +3,7 @@
  * arithmetic with uninterpreted predicates.
  * <http://www.philipp.ruemmer.org/princess.shtml>
  *
- * Copyright (C) 2019-2020 Philipp Ruemmer <ph_r@gmx.net>
+ * Copyright (C) 2019-2026 Philipp Ruemmer <ph_r@gmx.net>
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are met:
@@ -44,7 +44,6 @@ import ap.util.Debug
 import scala.collection.{Map => GMap}
 import scala.collection.mutable.{HashMap => MHashMap, ArrayBuffer, Queue,
                                  HashSet => MHashSet}
-import scala.util.Sorting
 
 object IntervalProp {
 
@@ -674,9 +673,8 @@ class IntervalProp(geqZero : IndexedSeq[LinearCombination],
       ((for ((t, b) <- curLowerBound.iterator)
         yield LinearCombination(IdealInt.ONE, t, -b, order)) ++
        (for ((t, b) <- curUpperBound.iterator)
-        yield LinearCombination(IdealInt.MINUS_ONE, t, b, order))).toArray
-    Sorting.stableSort(res, order.lcOrdering.gt _)
-    res
+        yield LinearCombination(IdealInt.MINUS_ONE, t, b, order))).toIndexedSeq
+    res.sortWith((a, b) => order.lcOrdering.gt(a, b))
   }
 
   /**
@@ -691,9 +689,8 @@ class IntervalProp(geqZero : IndexedSeq[LinearCombination],
         yield LinearCombination(IdealInt.ONE, t, -b, order)) ++
        (for (t <- updatedUpperBound.iterator;
              b =  curUpperBound(t))
-        yield LinearCombination(IdealInt.MINUS_ONE, t, b, order))).toArray
-    Sorting.stableSort(res, order.lcOrdering.gt _)
-    res
+        yield LinearCombination(IdealInt.MINUS_ONE, t, b, order))).toIndexedSeq
+    res.sortWith((a, b) => order.lcOrdering.gt(a, b))
   }
 
   /**
@@ -715,10 +712,9 @@ class IntervalProp(geqZero : IndexedSeq[LinearCombination],
       (for ((t, b1) <- bounds1.iterator;
             b2 <- (bounds2 get t).iterator;
             if b1 == b2)
-       yield LinearCombination(IdealInt.ONE, t, -b1, order)).toArray
+       yield LinearCombination(IdealInt.ONE, t, -b1, order)).toIndexedSeq
 
-    Sorting.stableSort(res, order.lcOrdering.gt _)
-    res
+    res.sortWith((a, b) => order.lcOrdering.gt(a, b))
   }
 
 }

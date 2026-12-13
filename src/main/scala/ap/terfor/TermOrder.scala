@@ -3,7 +3,7 @@
  * arithmetic with uninterpreted predicates.
  * <http://www.philipp.ruemmer.org/princess.shtml>
  *
- * Copyright (C) 2009-2024 Philipp Ruemmer <ph_r@gmx.net>
+ * Copyright (C) 2009-2026 Philipp Ruemmer <ph_r@gmx.net>
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are met:
@@ -39,7 +39,6 @@ import arithconj.ArithConj
 import preds.{Predicate, Atom}
 import ap.util.{CountIt, Logic, Seqs, Debug, FilterIt, FastImmutableMap}
 
-import scala.util.Sorting
 import scala.collection.mutable.ArrayBuffer
 
 /**
@@ -247,7 +246,7 @@ class TermOrder private (
    * Sort the given constants in ascending order
    */
   def sort(constants : Iterable[ConstantTerm]) : Seq[ConstantTerm] =
-    sort(constants.iterator)
+    constants.toSeq.sortWith((a, b) => this.compareTerms(a, b) < 0)
   
   /**
    * Sort the given constants in ascending order
@@ -255,22 +254,14 @@ class TermOrder private (
   def sort(constants : Iterator[ConstantTerm]) : Seq[ConstantTerm] = {
     val res = new ArrayBuffer[ConstantTerm]
     res ++= constants
-    def comesBefore(a : ConstantTerm, b : ConstantTerm) : Boolean =
-      this.compareTerms(a, b) < 0
-    Sorting.stableSort(res, comesBefore _)
+    res.toSeq.sortWith((a, b) => this.compareTerms(a, b) < 0)
   }
   
   /**
    * Sort the given predicates in ascending order
    */
-  def sortPreds(preds : Iterable[Predicate]) : Seq[Predicate] = {
-    val res = new ArrayBuffer[Predicate]
-    res ++= preds
-
-    def comesBefore(a : Predicate, b : Predicate) : Boolean =
-      predicateWeight(a) < predicateWeight(b)
-    Sorting.stableSort(res, comesBefore _)
-  }
+  def sortPreds(preds : Iterable[Predicate]) : Seq[Predicate] =
+    preds.toSeq.sortWith((a, b) => predicateWeight(a) < predicateWeight(b))
 
   private def newMaxConstantWeight : Int =
     constantSeq match {
