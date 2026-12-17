@@ -480,23 +480,40 @@ class SimpleAPI private (enableAssert        : Boolean,
 
   private var timeoutChecker : () => Boolean = noTimeoutChecker
 
+  /**
+   * Set a timeout of <code>millis ms</code> by invoking the method
+   * <code>setTimeoutChecker</code>.
+   */
   def setTimeout(millis : Long) : Unit = {
     val startTime = System.currentTimeMillis
     timeoutChecker = () => System.currentTimeMillis - startTime > millis
   }
 
+  /**
+   * Register a function that will be called by the API at regular intervals
+   * to check whether a timeout occurred; the function should return
+   * <code>true</code> to signal a timeout. Call to functions
+   * <code>???</code>, <code>checkSat(true)</code>,
+   * <code>nextModel(true)</code>, <code>getStatus(true)</code>,
+   * <code>eval</code>, <code>evalPartial</code>, <code>partialModel</code>,
+   * <code>getInterpolants</code>, <code>getTreeInterpolant</code> during
+   * which a timeout occurs will about with a <code>TimeoutException</code>.
+   */
   def setTimeoutChecker(checker : () => Boolean) = timeoutChecker = checker
 
+  /**
+   * Remove function registered with <code>setTimeoutChecker</code>.
+   */
   def resetTimeout() : Unit = timeoutChecker = noTimeoutChecker
-
-//  private var currentDeadline : Option[Long] = None
 
   /**
    * Run a block of commands for at most <code>millis</code> milli-seconds.
    * After this, calls to <code>???</code>, <code>checkSat(true)</code>,
    * <code>nextModel(true)</code>, <code>getStatus(true)</code>,
-   * <code>eval</code>, <code>evalPartial</code>, <code>partialModel</code>
-   * will throw a <code>TimeoutException</code>.
+   * <code>eval</code>, <code>evalPartial</code>, <code>partialModel</code>,
+   * <code>getInterpolants</code>, <code>getTreeInterpolant</code>
+   * will throw a <code>TimeoutException</code>. This method will internally
+   * call <code>setTimeoutChecker</code>.
    */
   def withTimeout[A](millis : Long)(comp : => A) = {
     val oldTimeoutChecker = timeoutChecker
@@ -520,6 +537,25 @@ class SimpleAPI private (enableAssert        : Boolean,
     } {
       x => throw TimeoutException
     }
+
+  private def runWithIntermediateTimeout[A](alt1Millis : Long)
+                                           (comp1 : => A)(comp2 : => A) : A = {
+    val startTime = System.currentTimeMillis
+    val checker = () => {
+      if (System.currentTimeMillis - startTime > alt1Millis || timeoutChecker())
+        Timeout.raise
+    }
+    Timeout.catchTimeout {
+      Timeout.withChecker(checker) { comp1 }
+    } {
+      x => {
+        if (System.currentTimeMillis - startTime > alt1Millis)
+          runWithTimeoutChecker(comp2)
+        else
+          throw TimeoutException
+      }
+    }
+  }
 
   //////////////////////////////////////////////////////////////////////////////
   //
@@ -2602,7 +2638,7 @@ class SimpleAPI private (enableAssert        : Boolean,
 
           val iContext =
             InterpolationContext(leftFors, rightFors, commonFors, currentOrder)
-          Timeout.withTimeoutMillis(maxQETime) {
+          runWithIntermediateTimeout(maxQETime) {
             Interpolator(currentSimpCertificate, iContext, true,
                          reducerSettings)
           } {
@@ -2705,7 +2741,7 @@ class SimpleAPI private (enableAssert        : Boolean,
             InterpolationContext(leftFors, rightFors, commonFors, currentOrder)
 
           val rawInt =
-            Timeout.withTimeoutMillis(maxQETime) {
+            runWithIntermediateTimeout(maxQETime) {
               Interpolator(currentSimpCertificate, iContext, true,
                            reducerSettings)
             } {

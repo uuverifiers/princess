@@ -28,7 +28,8 @@ TESTS="columnRed.pri cryptarithm.pri \
        bv-interpolation-8.pri sorts.pri quadraticInEq6-interpolation.pri \
        bv-interpolation-10.pri \
        sequences1.smt2 sequences2.smt2 sequences3.smt2 sequences4.smt2 \
-       sequences5.smt2 sequences6.smt2 sequences7.smt2 definitions.smt2"
+       sequences5.smt2 sequences6.smt2 sequences7.smt2 definitions.smt2 \
+       surprising25.pri bignum_lia1.pri"
 
 #       super_queen4-1.pri super_queen5-1.pri super_queen6-1.pri super_queen7-1.pri \
 
@@ -64,14 +65,6 @@ $PRI "$@" -assert $TESTS
 TESTS="treeInterpolation2.smt2"
 
 $PRI "$@" +incremental -assert $TESTS
-
-# We switch off quantifier elimination in interpolants for those
-# examples, as well as assertions (because just checking that
-# the interpolants are correct takes too long)
-
-TESTS="surprising25.pri bignum_lia1.pri"
-
-$PRI "$@" -elimInterpolantQuants -simplifyProofs -assert $TESTS
 
 # Testing proof simplification
 
