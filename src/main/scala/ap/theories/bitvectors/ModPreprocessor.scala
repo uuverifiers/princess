@@ -1096,7 +1096,9 @@ object ModPreprocessor {
 
           val multNeg = -multPos + (strideVar * modulus)
 
+          val VisitorRes(_, _, numUpper)            = subres(1)
           val VisitorRes(_, denomLower, denomUpper) = subres(2)
+
           val denomMightBeZero =
             denomLower == null || denomLower.signum <= 0
           val denomMightBePositive =
@@ -1104,6 +1106,15 @@ object ModPreprocessor {
               denomUpper != null && denomUpper.signum <= 0)
           val denomMightBeNegative =
             denomUpper == null || denomUpper > sUpper
+
+          // We compute the result in signed machine arithmetic, so sUpper
+          // is normally an upper bound. In the special case of a denominator
+          // being 0, the result is unsigned.
+          val resUpper =
+            if (denomMightBeZero)
+              sUpper max numUpper
+            else
+              sUpper
 
           val res = VisitorRes(
             eps(ex(ex(ex(ex(
@@ -1131,7 +1142,7 @@ object ModPreprocessor {
                 else
                   i(false)))
             ))))),
-            sLower, sUpper)
+            sLower, resUpper)
 
           res.modCastPow2(bits, ctxt)
         }

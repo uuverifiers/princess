@@ -69,7 +69,8 @@ TESTS="division.pri \
        polyReduceBug.pri \
        polyReduceBug2.smt2 \
        splittingBug2.pri \
-       squares-div-2.pri"
+       squares-div-2.pri \
+       backward-subsumption-bug.smt2"
 
 # Tests currently not working:
 #       linApprox.pri \

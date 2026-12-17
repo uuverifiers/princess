@@ -404,15 +404,13 @@ object GroebnerMultiplication extends MulTheory {
                           alwaysCreateIntervalSet = true)
     val Some(intervalSet) = propagator.intervalSet
 
+    val intActions1 =
+      intervals2Actions(intervalSet, predicates, goal, label2Assumptions _)
+    val intActions2 =
+      filterSubsumedActions(crossMult2(predicates, goal), goal, intervalSet)
+
     val intActions =
-      filterActions(intervals2Actions(
-                              intervalSet, predicates,
-                              goal, label2Assumptions _) ++
-//                      crossMult(intervalSet, predicates,
-//                                goal, label2Assumptions _) ++
-                    filterSubsumedActions(crossMult2(predicates, goal),
-                                          goal, intervalSet),
-                    order)
+      filterActions(intActions1 ++ intActions2, order)
 
     if (!intActions.isEmpty) {
       //-BEGIN-ASSERTION-/////////////////////////////////////////////////////
@@ -705,11 +703,18 @@ object GroebnerMultiplication extends MulTheory {
           res += act
 
           // check possible backward subsumptions
+          // TODO: this version of backward subsumption is not sound, it
+          // can remove too many inequalities. (The problem is probably:
+          // we should not remove inequalities that imply the bounds on
+          // variables that we assume.)
+          /*
           val toElim =
             (ineqs.findInEqsWithLeadingTerm(ineq.leadingTerm) filter {
                 lc => ineqImplies(ineq, lc, intervalSet) }) >= 0
           if (!toElim.isTrue)
             res += Plugin.RemoveFacts(toElim)
+          println(s"to remove: $toElim")
+          */
         }
       }
       case _ =>

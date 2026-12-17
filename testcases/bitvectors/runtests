@@ -15,6 +15,7 @@ TESTS="existential.pri \
        bvsdiv7.smt2 \
        bvsmod.smt2 \
        bvsmod3.smt2 \
+       bvsmod4.smt2 \
        bvsrem.smt2 \
        bvsrem2.smt2 \
        bvshl1.smt2 \
