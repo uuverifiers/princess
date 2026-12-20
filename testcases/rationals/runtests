@@ -15,6 +15,8 @@ TESTS="simple0.smt2 \
        quantifiers2.smt2 \
        quantifiers3.smt2 \
        quantifiers4.smt2 \
+       quantifiers5.smt2 \
+       quantifiers6.smt2 \
        iteBug.smt2 \
        pd_no_op_accs.induction.smt2 \
        arrays.smt2 \

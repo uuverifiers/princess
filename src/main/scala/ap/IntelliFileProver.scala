@@ -41,6 +41,7 @@ import ap.proof.certificates.{Certificate, DagCertificateConverter}
 import ap.terfor.conjunctions.{Conjunction, Quantifier, IterativeClauseMatcher}
 import ap.theories.{TheoryRegistry, MulTheory, IntValueEnumTheory,
                     ModuloArithmetic}
+import ap.theories.rationals.Rationals
 import ap.parameters.{GlobalSettings, Param}
 import ap.util.{Seqs, Debug, Timeout}
 import ap.interpolants.{Interpolator, InterpolationContext, ProofSimplifier}
@@ -78,6 +79,7 @@ class IntelliFileProver(reader   : java.io.Reader,
     case _ : IntValueEnumTheory                         => true
     case ModuloArithmetic                               => posUnitResolution
     case t if ModuloArithmeticDeps(t)                   => true
+    case Rationals                                      => true
     // strictly speaking, only works for guarded
     // formulas in ADT ... (TODO!)
     case _ : ap.theories.ADT                            => posUnitResolution
