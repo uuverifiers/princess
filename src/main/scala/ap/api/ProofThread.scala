@@ -3,7 +3,7 @@
  * arithmetic with uninterpreted predicates.
  * <http://www.philipp.ruemmer.org/princess.shtml>
  *
- * Copyright (C) 2012-2024 Philipp Ruemmer <ph_r@gmx.net>
+ * Copyright (C) 2012-2026 Philipp Ruemmer <ph_r@gmx.net>
  *               2023      Amanda Stjerna <amanda.stjerna@it.uu.se>
  *
  * Redistribution and use in source and binary forms, with or without
@@ -39,7 +39,7 @@ import ap.terfor.conjunctions.Conjunction
 import ap.proof.certificates.{Certificate, LemmaBase}
 import ap.terfor.TermOrder
 import ap.parameters.{GoalSettings, Param}
-import ap.util.{Debug, Timeout}
+import ap.util.{Debug, Timeout, OpCounters}
 
 import java.util.concurrent.LinkedBlockingQueue
 
@@ -79,10 +79,11 @@ object ProofThreadRunnable {
 }
 
 class ProofThreadRunnable(
-         proverCmd : LinkedBlockingQueue[ProofThreadRunnable.ProverCommand],
-         proverRes : LinkedBlockingQueue[ProofThreadRunnable.ProverResult],
-         enableAssert : Boolean,
-         logging      : Set[Param.LOG_FLAG]) extends Runnable {
+        proverCmd      : LinkedBlockingQueue[ProofThreadRunnable.ProverCommand],
+        proverRes      : LinkedBlockingQueue[ProofThreadRunnable.ProverResult],
+        enableAssert   : Boolean,
+        logging        : Set[Param.LOG_FLAG],
+        opCounterState : OpCounters.CounterState) extends Runnable {
   import ProofThreadRunnable._
 
   private var stopProofTaskVar = false
@@ -93,6 +94,8 @@ class ProofThreadRunnable(
   def run : Unit = {
     Debug enableAllAssertions enableAssert
     
+    OpCounters.setCounterState(opCounterState)
+
     var cont = true
     var nextCommand : ProverCommand = null
     var lemmaBase : LemmaBase = null

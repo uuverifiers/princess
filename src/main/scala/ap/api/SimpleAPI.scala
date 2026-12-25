@@ -52,7 +52,7 @@ import ap.terfor.substitutions.ConstantSubst
 import ap.terfor.{Formula, TerForConvenience, TermOrder}
 import ap.theories._
 import ap.types._
-import ap.util.{Debug, Seqs, Timeout}
+import ap.util.{Debug, Seqs, Timeout, OpCounters}
 
 import scala.annotation.tailrec
 
@@ -298,6 +298,10 @@ object SimpleAPI {
 
   //////////////////////////////////////////////////////////////////////////////
 
+  private val TIMEOUT_POLL_PERIOD = 5
+
+  //////////////////////////////////////////////////////////////////////////////
+
   private object FormulaKind extends Enumeration {
     val Input, InputPreproc, FunctionAxiom, TheoryAxiom = Value
   }
@@ -476,6 +480,12 @@ class SimpleAPI private (enableAssert        : Boolean,
     apiStack.resetAPIOptions
   }
 
+  /**
+   * Approximate wall-clock time in a deterministic way using resource counters.
+   */
+  def counterTimeApproximation : Long =
+    OpCounters.counterTimeApproximation(opCounterState)
+
   private val noTimeoutChecker : () => Boolean = () => false
 
   private var timeoutChecker : () => Boolean = noTimeoutChecker
@@ -487,6 +497,17 @@ class SimpleAPI private (enableAssert        : Boolean,
   def setTimeout(millis : Long) : Unit = {
     val startTime = System.currentTimeMillis
     timeoutChecker = () => System.currentTimeMillis - startTime > millis
+  }
+
+  /**
+   * Set a timeout of <code>ops</code> steps by invoking the method
+   * <code>setTimeoutChecker</code>. The timeout is defined in terms of the
+   * values provided by <code>counterTimeApproximation</code> and should
+   * therefore be deterministic.
+   */
+  def setCounterTimeout(ops : Long) : Unit = {
+    val startTime = counterTimeApproximation
+    timeoutChecker = () => counterTimeApproximation - startTime > ops
   }
 
   /**
@@ -525,6 +546,47 @@ class SimpleAPI private (enableAssert        : Boolean,
     }
   }
 
+  /**
+   * Run a block of commands for at most <code>ops</code> steps.
+   * The timeout is defined in terms of the
+   * values provided by <code>counterTimeApproximation</code> and should
+   * therefore be deterministic.
+   * After this, calls to <code>???</code>, <code>checkSat(true)</code>,
+   * <code>nextModel(true)</code>, <code>getStatus(true)</code>,
+   * <code>eval</code>, <code>evalPartial</code>, <code>partialModel</code>,
+   * <code>getInterpolants</code>, <code>getTreeInterpolant</code>
+   * will throw a <code>TimeoutException</code>. This method will internally
+   * call <code>setTimeoutChecker</code>.
+   */
+  def withCounterTimeout[A](ops : Long)(comp : => A) = {
+    val oldTimeoutChecker = timeoutChecker
+    setCounterTimeout(ops)
+    try {
+      comp
+    } finally {
+      timeoutChecker = oldTimeoutChecker
+    }
+  }
+
+  /**
+   * Run a block of commands with the given timeout checker.
+   * After this, calls to <code>???</code>, <code>checkSat(true)</code>,
+   * <code>nextModel(true)</code>, <code>getStatus(true)</code>,
+   * <code>eval</code>, <code>evalPartial</code>, <code>partialModel</code>,
+   * <code>getInterpolants</code>, <code>getTreeInterpolant</code>
+   * will throw a <code>TimeoutException</code>. This method will internally
+   * call <code>setTimeoutChecker</code>.
+   */
+  def withTimeoutChecker[A](checker : () => Boolean)(comp : => A) = {
+    val oldTimeoutChecker = timeoutChecker
+    setTimeoutChecker(checker)
+    try {
+      comp
+    } finally {
+      timeoutChecker = oldTimeoutChecker
+    }
+  }
+
   private def checkTimeout =
     if (timeoutChecker()) throw TimeoutException
 
@@ -532,30 +594,33 @@ class SimpleAPI private (enableAssert        : Boolean,
     () => if (timeoutChecker()) Timeout.raise
 
   private def runWithTimeoutChecker[A](comp : => A) : A =
-    Timeout.catchTimeout {
-      Timeout.withChecker(checkTimeout2) { comp }
-    } {
-      x => throw TimeoutException
+    OpCounters.withCounters(opCounterState) {
+      Timeout.catchTimeout {
+        Timeout.withChecker(checkTimeout2) { comp }
+      } {
+        x => throw TimeoutException
+      }
     }
 
   private def runWithIntermediateTimeout[A](alt1Millis : Long)
-                                           (comp1 : => A)(comp2 : => A) : A = {
-    val startTime = System.currentTimeMillis
-    val checker = () => {
-      if (System.currentTimeMillis - startTime > alt1Millis || timeoutChecker())
-        Timeout.raise
-    }
-    Timeout.catchTimeout {
-      Timeout.withChecker(checker) { comp1 }
-    } {
-      x => {
-        if (System.currentTimeMillis - startTime > alt1Millis)
-          runWithTimeoutChecker(comp2)
-        else
-          throw TimeoutException
+                                           (comp1 : => A)(comp2 : => A) : A =
+    OpCounters.withCounters(opCounterState) {
+      val startTime = System.currentTimeMillis
+      val checker = () => {
+        if (System.currentTimeMillis - startTime > alt1Millis || timeoutChecker())
+          Timeout.raise
+      }
+      Timeout.catchTimeout {
+        Timeout.withChecker(checker) { comp1 }
+      } {
+        x => {
+          if (System.currentTimeMillis - startTime > alt1Millis)
+            runWithTimeoutChecker(comp2)
+          else
+            throw TimeoutException
+        }
       }
     }
-  }
 
   //////////////////////////////////////////////////////////////////////////////
   //
@@ -1827,7 +1892,7 @@ class SimpleAPI private (enableAssert        : Boolean,
    */
   def execSMTLIB(input : java.io.Reader) : Unit = {
     val parser = SMTParser2InputAbsy(parserSettings, this)
-    parser.processIncrementally(input, Int.MaxValue, Int.MaxValue, false)
+    parser.processIncrementally(input)
   }
 
   /**
@@ -2224,7 +2289,7 @@ class SimpleAPI private (enableAssert        : Boolean,
         stop
         throw TimeoutException
       }
-      getStatusHelp(100) match {
+      getStatusHelp(TIMEOUT_POLL_PERIOD) match {
         case ProverStatus.Running => getStatusWithDeadline(true)
         case s                    => s
       }
@@ -4572,6 +4637,8 @@ class SimpleAPI private (enableAssert        : Boolean,
   private def restartProofThread =
     (proofThreadStatus = ProofThreadStatus.ToBeRestarted)
   
+  private val opCounterState = new OpCounters.CounterState
+
   //////////////////////////////////////////////////////////////////////////////
   //
   // Prover thread, for the hard work
@@ -4583,7 +4650,8 @@ class SimpleAPI private (enableAssert        : Boolean,
 
   private val proofThreadRunnable =
     new ProofThreadRunnable(proverCmd, proverRes, enableAssert,
-                            Param.LOG_LEVEL(otherSettings))
+                            Param.LOG_LEVEL(otherSettings),
+                            opCounterState)
   private val proofThread =
     new Thread(proofThreadRunnable)
 

@@ -3,7 +3,7 @@
  * arithmetic with uninterpreted predicates.
  * <http://www.philipp.ruemmer.org/princess.shtml>
  *
- * Copyright (C) 2023 Philipp Ruemmer <ph_r@gmx.net>
+ * Copyright (C) 2023-2026 Philipp Ruemmer <ph_r@gmx.net>
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are met:
@@ -41,13 +41,32 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.LongAdder
 
 /**
- * Object to implement different kinds of performance counters. Such
+ * Object to implement different kinds of resource counters. Such
  * counters are handled in a thread-local way.
  */
 object OpCounters {
 
   /**
-   * The extensive collection of counters to be considered.
+   * Approximate wall-clock time in a deterministic way using resource counters.
+   */
+  def counterTimeApproximation : Long =
+    counterTimeApproximation(getCounterState)
+    
+  /**
+   * Approximate wall-clock time in a deterministic way using resource counters.
+   */
+  def counterTimeApproximation(state : CounterState) : Long =
+    (0.019 * state(OpCounters.TaskApplications) +
+     1.120 * state(OpCounters.Backtrackings1) +
+     0.007 * state(OpCounters.Reductions) +
+     -0.124 * state(OpCounters.Backtrackings3) +
+     0.167 * state(OpCounters.Splits3) +
+     1.449 * state(OpCounters.Splits1) +
+     0.038 * state(OpCounters.Backtrackings2) +
+     4.515 * state(OpCounters.Splits2)).toLong
+
+  /**
+   * Collection of counters to be considered.
    */
   abstract class Counter
 
@@ -153,6 +172,11 @@ object OpCounters {
   def disable : Unit = (counterState.value = null)
 
   /**
+   * Count using the given state.
+   */
+  def setCounterState(state : CounterState) : Unit = counterState.value = state
+
+  /**
    * Pretty-print the current counter values.
    */
   def printCounters : Unit = {
@@ -170,6 +194,15 @@ object OpCounters {
    */
   def withLocalCounters[A](comp : => A) : A =
     counterState.withValue(new CounterState) {
+      comp
+    }
+
+  /**
+   * Run the given code with the given set of counters, and afterwards
+   * restore the old counter values.
+   */
+  def withCounters[A](state : CounterState)(comp : => A) : A =
+    counterState.withValue(state) {
       comp
     }
 
