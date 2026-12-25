@@ -214,17 +214,46 @@ class SMTParser2InputAbsy (_env : Environment[SMTTypes.SMTType,
 
   //////////////////////////////////////////////////////////////////////////////
 
-  private var timeoutChecker : () => Boolean = () => false
+  private var globalTimeoutChecker : () => Boolean = () => false
 
-  def processIncrementally(input : java.io.Reader,
-                           timeout : Int, _timeoutPer : Int,
-                           userDefStoppingCond : => Boolean) : Unit = {
-    val startTime = System.currentTimeMillis
-    timeoutChecker = () => {
-      (System.currentTimeMillis - startTime > timeout) || userDefStoppingCond
+  private def proverWithTimeoutPer[A](resetModelEvaluator : Boolean = true)
+                                     (comp : => A) : A = {
+    val startTime        = System.currentTimeMillis
+    val counterStartTime = _prover.counterTimeApproximation
+
+    val localTimeoutChecker = () => {
+      (timeoutPer < Long.MaxValue &&
+       System.currentTimeMillis - startTime > timeoutPer) ||
+      (counterTimeoutPer < Long.MaxValue &&
+       _prover.counterTimeApproximation - counterStartTime > counterTimeoutPer) ||
+      globalTimeoutChecker()
     }
 
-    timeoutPer = timeout min _timeoutPer
+    if (resetModelEvaluator)
+      prover.withTimeoutChecker(localTimeoutChecker) { comp }
+    else
+      _prover.withTimeoutChecker(localTimeoutChecker) { comp }
+  }
+
+  def processIncrementally(input               : java.io.Reader,
+                           timeout             : Long       = Long.MaxValue,
+                           timeoutPer          : Long       = Long.MaxValue,
+                           counterTimeout      : Long       = Long.MaxValue,
+                           counterTimeoutPer   : Long       = Long.MaxValue,
+                           userDefStoppingCond : => Boolean = false) : Unit = {
+    val startTime        = System.currentTimeMillis
+    val counterStartTime = prover.counterTimeApproximation
+
+    globalTimeoutChecker = () => {
+      (timeout < Long.MaxValue &&
+       System.currentTimeMillis - startTime > timeout) ||
+      (counterTimeout < Long.MaxValue &&
+       prover.counterTimeApproximation - counterStartTime > counterTimeout) ||
+      userDefStoppingCond
+    }
+
+    this.timeoutPer        = timeoutPer
+    this.counterTimeoutPer = counterTimeoutPer
 
     val l = new Yylex(new SMTCommandTerminator (input))
     val p = new parser(l, l.getSymbolFactory) {
@@ -263,7 +292,7 @@ class SMTParser2InputAbsy (_env : Environment[SMTTypes.SMTType,
   def extractAssertions(input : java.io.Reader) : Seq[IFormula] = {
     try {
       justStoreAssertions = true
-      processIncrementally(input, Int.MaxValue, Int.MaxValue, false)
+      processIncrementally(input)
     } finally {
       justStoreAssertions = false
     }
@@ -460,7 +489,7 @@ class SMTParser2InputAbsy (_env : Environment[SMTTypes.SMTType,
           throw SimpleAPI.NoModelException
       }
     }
-     
+
     compModelEval
   }
 
@@ -506,7 +535,11 @@ class SMTParser2InputAbsy (_env : Environment[SMTTypes.SMTType,
   /**
    * Timeout per query, in incremental mode
    */
-  private var timeoutPer = Int.MaxValue
+  private var timeoutPer = Long.MaxValue
+  /**
+   * Resource counter timeout per query, in incremental mode
+   */
+  private var counterTimeoutPer = Long.MaxValue
   /**
    * Parse recursive predicates over strings as transducers
    */  
@@ -852,7 +885,10 @@ class SMTParser2InputAbsy (_env : Environment[SMTTypes.SMTType,
           }
         } ||
         handleNumAnnot(":timeout-per", annot) {
-          value => timeoutPer = (value min IdealInt(Int.MaxValue)).intValue
+          value => timeoutPer = (value min IdealInt(Long.MaxValue)).longValue
+        } ||
+        handleNumAnnot(":counter-timeout-per", annot) {
+          value => counterTimeoutPer = (value min IdealInt(Long.MaxValue)).longValue
         } ||
         handleBooleanAnnot(":parse-transducers", annot) {
           value => recFunctionsAsTransducers = value
@@ -1325,7 +1361,7 @@ class SMTParser2InputAbsy (_env : Environment[SMTTypes.SMTType,
         checkNotExtracting("simplify")
         try {
           val f = asFormula(translateTerm(cmd.term_, -1))
-          val simpF = prover.withTimeout(timeoutPer) { prover simplify f }
+          val simpF = proverWithTimeoutPer() { prover simplify f }
           smtLinearise(simpF)
           println()
         } catch {
@@ -1339,11 +1375,12 @@ class SMTParser2InputAbsy (_env : Environment[SMTTypes.SMTType,
       //////////////////////////////////////////////////////////////////////////
 
       case cmd : CheckSatCommand => if (incrementalNoExtract) try {
+        /*
         var res = prover checkSat false
         val startTime = System.currentTimeMillis
 
         while (res == SimpleAPI.ProverStatus.Running) {
-          if (timeoutChecker()) {
+          if (globalTimeoutChecker()) {
             println("unknown")
             lastReasonUnknown = "timeout"
             Console.err.println("Global timeout, stopping solver")
@@ -1352,9 +1389,12 @@ class SMTParser2InputAbsy (_env : Environment[SMTTypes.SMTType,
           }
           if ((System.currentTimeMillis - startTime).toInt > timeoutPer)
             prover.stop
-          res = prover.getStatus(100)
+          res = prover.getStatus(SimpleAPI.TIMEOUT_POLL_PERIOD)
         }
-        
+*/
+
+        val res = proverWithTimeoutPer() { prover.checkSat(true) }
+
         res match {
           case SimpleAPI.ProverStatus.Sat |
                SimpleAPI.ProverStatus.Invalid =>
@@ -1376,8 +1416,14 @@ class SMTParser2InputAbsy (_env : Environment[SMTTypes.SMTType,
             error("unexpected prover result")
         }
       } catch {
-        case ExitException =>
-          throw ExitException
+        case SimpleAPI.TimeoutException => {
+          println("unknown")
+          lastReasonUnknown = "timeout"
+          if (globalTimeoutChecker()) {
+            Console.err.println("Global timeout, stopping solver")
+            throw ExitException
+          }
+        }
         case e : Exception =>
           error(e.getMessage)
       }
@@ -1394,7 +1440,7 @@ class SMTParser2InputAbsy (_env : Environment[SMTTypes.SMTType,
           val evaluator = completeModelEvaluator
           val expressions = cmd.listterm_.toList
 
-          val values = _prover.withTimeout(timeoutPer) {
+          val values = proverWithTimeoutPer(resetModelEvaluator = false) {
             for (expr <- expressions) yield
               translateTerm(expr, 0) match {
                 case (f : IFormula, _) =>
@@ -1469,7 +1515,7 @@ class SMTParser2InputAbsy (_env : Environment[SMTTypes.SMTType,
           case SimpleAPI.ProverStatus.Sat |
                SimpleAPI.ProverStatus.Invalid |
                SimpleAPI.ProverStatus.Inconclusive => try {
-            val model = prover.withTimeout(timeoutPer) {
+            val model = proverWithTimeoutPer() {
               prover.partialModelAsFormula
             }
 
@@ -1494,7 +1540,7 @@ class SMTParser2InputAbsy (_env : Environment[SMTTypes.SMTType,
             case SimpleAPI.ProverStatus.Unsat |
                  SimpleAPI.ProverStatus.Valid => {
 
-              try { prover.withTimeout(timeoutPer) {
+              try { proverWithTimeoutPer() {
                 if (cmd.listsexpr_.isEmpty) {
 
                   val interpolantSpecs =

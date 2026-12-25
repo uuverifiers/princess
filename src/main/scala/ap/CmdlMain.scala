@@ -96,6 +96,7 @@ object CmdlMain {
     println(" [+-]incremental           Incremental SMT-LIB 2 interpreter        (default: -)")
     println("                             (+incremental implies -genTotalityAxioms)")
     println(" -timeout=val              Set a timeout in milliseconds        (default: infty)")
+    println(" -counterTimeout=val       Set a resource counter timeout       (default: infty)")
     println(" -timeoutPer=val           Set a timeout per SMT-LIB query (ms) (default: infty)")
     println(" [+-]model                 Compute models or countermodels          (default: -)")
     println(" [+-]unsatCore             Compute unsatisfiable cores              (default: -)")
@@ -606,9 +607,16 @@ object CmdlMain {
                            randomSeed = Param.RANDOM_SEED(settings)) { p =>
         val parser = SMTParser2InputAbsy(settings.toParserSettings, p)
         parser.processIncrementally(input,
-                                    Param.TIMEOUT(settings),
-                                    Param.TIMEOUT_PER(settings),
-                                    userDefStoppingCond)
+                                    timeout =
+                                      Param.TIMEOUT(settings),
+                                    timeoutPer =
+                                      Param.TIMEOUT_PER(settings),
+                                    counterTimeout =
+                                      Param.COUNTER_TIMEOUT(settings),
+                                    counterTimeoutPer =
+                                      Param.COUNTER_TIMEOUT_PER(settings),
+                                    userDefStoppingCond =
+                                      userDefStoppingCond)
       }
     }
   } catch {

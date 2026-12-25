@@ -87,6 +87,24 @@ class Timeouts extends Properties("Timeouts") {
         case SimpleAPI.TimeoutException => // ok
       }
 
+      try {
+        withCounterTimeout(250) {
+          getInterpolants(List(Set(1), Set(2)))
+          assert(false)
+        }
+      } catch {
+        case SimpleAPI.TimeoutException => // ok
+      }
+
+      try {
+        withCounterTimeout(250) {
+          getTreeInterpolant(Tree(Set(2), List(Tree(Set(1), List()))))
+          assert(false)
+        }
+      } catch {
+        case SimpleAPI.TimeoutException => // ok
+      }
+
       true
   }
 }

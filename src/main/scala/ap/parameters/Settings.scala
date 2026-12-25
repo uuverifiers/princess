@@ -3,7 +3,7 @@
  * arithmetic with uninterpreted predicates.
  * <http://www.philipp.ruemmer.org/princess.shtml>
  *
- * Copyright (C) 2009-2025 Philipp Ruemmer <ph_r@gmx.net>
+ * Copyright (C) 2009-2026 Philipp Ruemmer <ph_r@gmx.net>
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are met:
@@ -128,6 +128,8 @@ object GlobalSettings {
           Param.TIMEOUT_PER.set(settings, value)
         case ValueOpt("counterTimeout", LongVal(value)) =>
           Param.COUNTER_TIMEOUT.set(settings, value)
+        case ValueOpt("counterTimeoutPer", LongVal(value)) =>
+          Param.COUNTER_TIMEOUT_PER.set(settings, value)
         case Opt("posUnitResolution", value) =>
           Param.POS_UNIT_RESOLUTION.set(settings, value)
         case ValueOpt("clausifier", "none") =>
@@ -284,7 +286,8 @@ object GlobalSettings {
          Param.SIMPLIFY_CONSTRAINTS, Param.TRACE_CONSTRAINT_SIMPLIFIER,
          Param.STRENGTHEN_TREE_FOR_SIDE_CONDITIONS,
          Param.MOST_GENERAL_CONSTRAINT, Param.MGC_FORMAT, Param.DNF_CONSTRAINTS,
-         Param.TIMEOUT, Param.TIMEOUT_PER, Param.COUNTER_TIMEOUT,
+         Param.TIMEOUT, Param.TIMEOUT_PER,
+         Param.COUNTER_TIMEOUT, Param.COUNTER_TIMEOUT_PER,
          Param.POS_UNIT_RESOLUTION, Param.CLAUSIFIER, Param.EQUIV_INLINING,
          Param.PROOF_CONSTRUCTION_GLOBAL, Param.COMPUTE_UNSAT_CORE,
          Param.COMPUTE_MODEL, Param.PROOF_SIMPLIFICATION,
