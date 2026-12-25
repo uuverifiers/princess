@@ -4637,6 +4637,7 @@ class SimpleAPI private (enableAssert        : Boolean,
   private def restartProofThread =
     (proofThreadStatus = ProofThreadStatus.ToBeRestarted)
   
+  // TODO: only create when this is actually needed?
   private val opCounterState = new OpCounters.CounterState
 
   //////////////////////////////////////////////////////////////////////////////
