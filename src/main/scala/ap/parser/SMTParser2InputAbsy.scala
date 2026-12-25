@@ -248,7 +248,7 @@ class SMTParser2InputAbsy (_env : Environment[SMTTypes.SMTType,
       (timeout < Long.MaxValue &&
        System.currentTimeMillis - startTime > timeout) ||
       (counterTimeout < Long.MaxValue &&
-       prover.counterTimeApproximation - counterStartTime > counterTimeout) ||
+       _prover.counterTimeApproximation - counterStartTime > counterTimeout) ||
       userDefStoppingCond
     }
 
